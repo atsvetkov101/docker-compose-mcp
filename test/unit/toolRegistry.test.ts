@@ -7,6 +7,7 @@ const EXPECTED_TOOLS = [
   'compose_config',
   'compose_up',
   'compose_down',
+  'compose_stop',
   'compose_build',
   'compose_pull',
   'compose_restart',
@@ -55,6 +56,19 @@ describe('toolDefinitions', () => {
     expect(
       tool.schema.safeParse({ project: 'demo', service: 'web', command: [] }).success,
     ).toBe(false)
+  })
+
+  it('compose_stop принимает removeContainers и services', () => {
+    const tool = findTool('compose_stop')
+    expect(tool.schema.safeParse({ project: 'demo' }).success).toBe(true)
+    expect(
+      tool.schema.safeParse({
+        project: 'demo',
+        services: ['db'],
+        removeContainers: true,
+      }).success,
+    ).toBe(true)
+    expect(tool.schema.safeParse({ project: 'demo', services: [1] }).success).toBe(false)
   })
 
   it('compose_logs отклоняет отрицательный tail', () => {

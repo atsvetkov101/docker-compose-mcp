@@ -69,6 +69,8 @@ function createConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
     scanDepth: 1,
     logsDefaultTail: 200,
     logsMaxTail: 5000,
+    logLevel: 'info',
+    logMaxStringLength: 512,
     ...overrides,
   }
 }

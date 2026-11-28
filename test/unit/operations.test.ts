@@ -10,6 +10,7 @@ import { listProjects } from '../../src/core/operations/listProjects.js'
 import { buildLogsArgs, logsForProject } from '../../src/core/operations/logs.js'
 import { buildPullArgs, pullForProject } from '../../src/core/operations/pull.js'
 import { buildRestartArgs, restartForProject } from '../../src/core/operations/restart.js'
+import { buildStopArgs, stopForProject } from '../../src/core/operations/stop.js'
 import { buildUpArgs, upForProject } from '../../src/core/operations/up.js'
 import type {
   CommandInput,
@@ -82,6 +83,8 @@ function createConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
     scanDepth: 1,
     logsDefaultTail: 200,
     logsMaxTail: 5000,
+    logLevel: 'info',
+    logMaxStringLength: 512,
     ...overrides,
   }
 }
@@ -132,6 +135,31 @@ describe('buildDownArgs', () => {
       '--volumes',
       '--rmi',
       'all',
+    ])
+  })
+})
+
+describe('buildStopArgs', () => {
+  it('по умолчанию только останавливает сервисы', () => {
+    expect(buildStopArgs({})).toEqual(['compose', 'stop'])
+  })
+
+  it('добавляет список сервисов', () => {
+    expect(buildStopArgs({ services: ['web', 'db'] })).toEqual([
+      'compose',
+      'stop',
+      'web',
+      'db',
+    ])
+  })
+
+  it('с removeContainers собирает rm --stop --force', () => {
+    expect(buildStopArgs({ services: ['web'], removeContainers: true })).toEqual([
+      'compose',
+      'rm',
+      '--stop',
+      '--force',
+      'web',
     ])
   })
 })
@@ -280,6 +308,65 @@ describe('исполнение операций', () => {
 
     expect(result.ok).toBe(true)
     expect(runner.calls[0]?.args).toEqual(['compose', 'down', '--volumes', '--rmi', 'all'])
+  })
+
+  it('stop останавливает сервис, не удаляя контейнер', async () => {
+    const runner = new FakeRunner()
+    const result = await stopForProject(project, { services: ['web'] }, createContext(runner))
+
+    expect(result.ok).toBe(true)
+    expect(runner.calls[0]?.args).toEqual(['compose', 'stop', 'web'])
+    expect(runner.calls[0]?.timeoutMs).toBe(2000)
+  })
+
+  it('stop с удалением контейнеров запрещён без allowDestructive', async () => {
+    const runner = new FakeRunner()
+    const result = await stopForProject(
+      project,
+      { services: ['web'], removeContainers: true },
+      createContext(runner),
+    )
+
+    expectFailure(result, 'DESTRUCTIVE_DISABLED')
+    expect(runner.calls).toHaveLength(0)
+  })
+
+  it('stop с удалением контейнеров разрешён при allowDestructive', async () => {
+    const runner = new FakeRunner()
+    const config = createConfig({ allowDestructive: true })
+    const result = await stopForProject(
+      project,
+      { services: ['web'], removeContainers: true },
+      createContext(runner, config),
+    )
+
+    expect(result.ok).toBe(true)
+    expect(runner.calls[0]?.args).toEqual(['compose', 'rm', '--stop', '--force', 'web'])
+  })
+
+  it('stop с удалением контейнеров требует явный список сервисов', async () => {
+    const runner = new FakeRunner()
+    const config = createConfig({ allowDestructive: true })
+    const result = await stopForProject(
+      project,
+      { removeContainers: true },
+      createContext(runner, config),
+    )
+
+    expectFailure(result, 'GUARD_VIOLATION')
+    expect(runner.calls).toHaveLength(0)
+  })
+
+  it('stop отклоняет неизвестный сервис', async () => {
+    const runner = new FakeRunner()
+    const result = await stopForProject(
+      project,
+      { services: ['missing'] },
+      createContext(runner),
+    )
+
+    expectFailure(result, 'GUARD_VIOLATION')
+    expect(runner.calls).toHaveLength(0)
   })
 
   it('exec запрещён без allowExec', async () => {

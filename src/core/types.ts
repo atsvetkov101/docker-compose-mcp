@@ -22,6 +22,8 @@ export interface ProcessRunner {
   run(input: CommandInput): Promise<CommandResult>
 }
 
+export type LogLevel = 'off' | 'error' | 'info' | 'debug'
+
 export interface CoreConfig {
   allowedRoots: string[]
   projects: Record<string, string>
@@ -36,6 +38,8 @@ export interface CoreConfig {
   scanDepth: number
   logsDefaultTail: number
   logsMaxTail: number
+  logLevel: LogLevel
+  logMaxStringLength: number
 }
 
 export interface ResolvedProject {

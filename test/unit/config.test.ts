@@ -32,6 +32,24 @@ describe('loadConfig', () => {
     expect(config.dockerBinary).toBe('docker')
     expect(config.composeFileNames).toEqual([...DEFAULT_COMPOSE_FILE_NAMES])
     expect(config.scanDepth).toBe(2)
+    expect(config.logLevel).toBe('info')
+    expect(config.logMaxStringLength).toBe(512)
+  })
+
+  it('разбирает уровень логирования', () => {
+    expect(loadConfig({ COMPOSE_MCP_LOG_LEVEL: 'DEBUG' }, cwd).logLevel).toBe('debug')
+    expect(loadConfig({ COMPOSE_MCP_LOG_LEVEL: 'off' }, cwd).logLevel).toBe('off')
+  })
+
+  it('отклоняет некорректный уровень логирования', () => {
+    expect(() => loadConfig({ COMPOSE_MCP_LOG_LEVEL: 'verbose' }, cwd)).toThrow(ConfigError)
+  })
+
+  it('разбирает максимальную длину строки лога', () => {
+    expect(loadConfig({ COMPOSE_MCP_LOG_MAX_STRING_LENGTH: '128' }, cwd).logMaxStringLength).toBe(
+      128,
+    )
+    expect(() => loadConfig({ COMPOSE_MCP_LOG_MAX_STRING_LENGTH: '0' }, cwd)).toThrow(ConfigError)
   })
 
   it('разбирает allowedRoots через точку с запятой', () => {

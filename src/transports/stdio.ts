@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { loadConfig } from '../core/config.js'
-import { logError, logInfo } from '../core/logger.js'
+import { configureLogger, logError, logInfo } from '../core/logger.js'
 import { SpawnProcessRunner } from '../core/runner.js'
 import type { CoreContext } from '../core/types.js'
 import { createMcpServer } from '../server/mcpAdapter.js'
 
 async function main(): Promise<void> {
   const config = loadConfig()
+  configureLogger(config.logLevel)
   const ctx: CoreContext = {
     config,
     runner: new SpawnProcessRunner(),

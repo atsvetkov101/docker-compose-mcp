@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import { ConfigError } from './errors.js'
-import type { CoreConfig } from './types.js'
+import type { CoreConfig, LogLevel } from './types.js'
 
 export const DEFAULT_COMPOSE_FILE_NAMES = [
   'compose.yaml',
@@ -25,6 +25,8 @@ const configFileSchema = z.strictObject({
   scanDepth: z.number().int().min(0).max(10).optional(),
   logsDefaultTail: z.number().int().min(0).optional(),
   logsMaxTail: z.number().int().positive().optional(),
+  logLevel: z.enum(['off', 'error', 'info', 'debug']).optional(),
+  logMaxStringLength: z.number().int().positive().optional(),
 })
 
 type ConfigFile = z.infer<typeof configFileSchema>
@@ -70,6 +72,19 @@ function parseBoolean(value: string | undefined, fallback: boolean, name: string
     return false
   }
   throw new ConfigError(`Переменная ${name} должна быть булевым значением, получено: ${value}`)
+}
+
+function parseLogLevel(value: string | undefined, fallback: LogLevel): LogLevel {
+  if (value === undefined || value === '') {
+    return fallback
+  }
+  const normalized = value.trim().toLowerCase()
+  if (normalized === 'off' || normalized === 'error' || normalized === 'info' || normalized === 'debug') {
+    return normalized
+  }
+  throw new ConfigError(
+    `Переменная COMPOSE_MCP_LOG_LEVEL должна быть одним из off, error, info, debug, получено: ${value}`,
+  )
 }
 
 function parsePositiveInt(value: string | undefined, fallback: number, name: string): number {
@@ -190,5 +205,11 @@ export function loadConfig(
     scanDepth: fileConfig.scanDepth ?? 2,
     logsDefaultTail,
     logsMaxTail,
+    logLevel: parseLogLevel(env.COMPOSE_MCP_LOG_LEVEL, fileConfig.logLevel ?? 'info'),
+    logMaxStringLength: parsePositiveInt(
+      env.COMPOSE_MCP_LOG_MAX_STRING_LENGTH,
+      fileConfig.logMaxStringLength ?? 512,
+      'COMPOSE_MCP_LOG_MAX_STRING_LENGTH',
+    ),
   }
 }

@@ -2,11 +2,18 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mc
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { readComposeFile } from '../core/composeFile.js'
 import { serializeError } from '../core/errors.js'
-import { logError } from '../core/logger.js'
+import { configureLogger } from '../core/logger.js'
 import { configForProject } from '../core/operations/config.js'
 import { resolveProject, scanForProjects } from '../core/projectResolver.js'
 import type { CoreContext } from '../core/types.js'
+import {
+  logToolFailure,
+  logToolInvalidArguments,
+  logToolStart,
+  logToolSuccess,
+} from './toolLogging.js'
 import { toolDefinitions } from './toolRegistry.js'
+import type { AnyToolDefinition } from './toolRegistry.js'
 
 function invalidArgumentsResult(error: unknown): CallToolResult {
   return {
@@ -31,6 +38,55 @@ function invalidArgumentsResult(error: unknown): CallToolResult {
   }
 }
 
+/**
+ * Выполняет инструмент с валидацией аргументов и логированием вызова.
+ * Вынесено отдельно от регистрации в MCP SDK, чтобы покрывать юнит-тестами.
+ */
+export async function executeToolCall(
+  tool: AnyToolDefinition,
+  args: unknown,
+  ctx: CoreContext,
+): Promise<CallToolResult> {
+  const startedAt = Date.now()
+  const parsed = tool.schema.safeParse(args)
+  if (!parsed.success) {
+    logToolInvalidArguments(tool.name, parsed.error.issues, Date.now() - startedAt)
+    return invalidArgumentsResult(parsed.error.issues)
+  }
+
+  logToolStart(tool.name, parsed.data, ctx.config)
+
+  try {
+    const result = await tool.handler(parsed.data, ctx)
+    const durationMs = Date.now() - startedAt
+    if (result.ok) {
+      logToolSuccess(tool.name, durationMs, ctx.config, result.meta.command)
+    } else {
+      logToolFailure(tool.name, durationMs, result.error, ctx.config)
+    }
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(result, null, 2),
+        },
+      ],
+      isError: !result.ok,
+    }
+  } catch (error) {
+    logToolFailure(tool.name, Date.now() - startedAt, error, ctx.config)
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ ok: false, error: serializeError(error) }, null, 2),
+        },
+      ],
+      isError: true,
+    }
+  }
+}
+
 function listProjectNames(ctx: CoreContext): string[] {
   const names = new Set(Object.keys(ctx.config.projects))
   for (const project of scanForProjects(ctx.config)) {
@@ -48,48 +104,16 @@ function readProjectVariable(value: string | string[] | undefined): string {
 }
 
 export function createMcpServer(ctx: CoreContext): McpServer {
+  configureLogger(ctx.config.logLevel)
+
   const server = new McpServer({
     name: 'docker-compose-mcp',
     version: '0.1.0',
   })
 
   for (const tool of toolDefinitions) {
-    server.tool(
-      tool.name,
-      tool.description,
-      tool.schema.shape,
-      async (args): Promise<CallToolResult> => {
-        const parsed = tool.schema.safeParse(args)
-        if (!parsed.success) {
-          return invalidArgumentsResult(parsed.error.issues)
-        }
-
-        try {
-          const result = await tool.handler(parsed.data, ctx)
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(result, null, 2),
-              },
-            ],
-            isError: !result.ok,
-          }
-        } catch (error) {
-          logError(`Ошибка инструмента ${tool.name}`, {
-            message: error instanceof Error ? error.message : String(error),
-          })
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({ ok: false, error: serializeError(error) }, null, 2),
-              },
-            ],
-            isError: true,
-          }
-        }
-      },
+    server.tool(tool.name, tool.description, tool.schema.shape, async (args) =>
+      executeToolCall(tool, args, ctx),
     )
   }
 

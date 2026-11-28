@@ -73,6 +73,7 @@ settings.mcpServers[SERVER_NAME] = {
     COMPOSE_MCP_ALLOWED_ROOTS: process.env.COMPOSE_MCP_ALLOWED_ROOTS ?? process.cwd(),
     COMPOSE_MCP_ALLOW_EXEC: 'false',
     COMPOSE_MCP_ALLOW_DESTRUCTIVE: 'false',
+    COMPOSE_MCP_LOG_LEVEL: 'info',
   },
   disabled: false,
   alwaysAllow: [],

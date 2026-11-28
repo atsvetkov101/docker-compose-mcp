@@ -8,6 +8,7 @@ import { logs } from '../core/operations/logs.js'
 import { ps } from '../core/operations/ps.js'
 import { pull } from '../core/operations/pull.js'
 import { restart } from '../core/operations/restart.js'
+import { stop } from '../core/operations/stop.js'
 import { up } from '../core/operations/up.js'
 import type { CoreContext, OperationResult } from '../core/types.js'
 
@@ -82,6 +83,22 @@ export const toolDefinitions: AnyToolDefinition[] = [
       removeImages: z.boolean().optional().describe('Удалить образы, требует allowDestructive'),
     }),
     handler: async (args, ctx) => down(args, ctx),
+  }),
+  defineTool({
+    name: 'compose_stop',
+    description:
+      'Останавливает сервисы проекта; removeContainers останавливает и удаляет контейнеры и требует allowDestructive',
+    schema: z.object({
+      project: projectSchema,
+      services: servicesSchema,
+      removeContainers: z
+        .boolean()
+        .optional()
+        .describe(
+          'Остановить и удалить контейнеры (docker compose rm --stop --force); требует allowDestructive и явный список services',
+        ),
+    }),
+    handler: async (args, ctx) => stop(args, ctx),
   }),
   defineTool({
     name: 'compose_build',

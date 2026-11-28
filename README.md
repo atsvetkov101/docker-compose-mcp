@@ -74,6 +74,7 @@ flowchart TD
 | `compose_config` | `project`, `services?` | разрешённая конфигурация в JSON |
 | `compose_up` | `project`, `services?`, `detach?`, `build?`, `removeOrphans?` | по умолчанию `--detach` |
 | `compose_down` | `project`, `removeVolumes?`, `removeImages?` | удаление томов/образов требует `allowDestructive` |
+| `compose_stop` | `project`, `services?`, `removeContainers?` | `stop` без удаления; `removeContainers` — `rm --stop --force`, требует `allowDestructive` и явный `services` |
 | `compose_build` | `project`, `services?`, `noCache?` | длинный таймаут |
 | `compose_pull` | `project`, `services?` | |
 | `compose_restart` | `project`, `services?` | |
@@ -105,11 +106,14 @@ flowchart TD
 | `COMPOSE_MCP_DOCKER_BIN` | `docker` | бинарник docker |
 | `COMPOSE_MCP_LOGS_DEFAULT_TAIL` | `200` | tail логов по умолчанию |
 | `COMPOSE_MCP_LOGS_MAX_TAIL` | `5000` | максимальный tail |
+| `COMPOSE_MCP_LOG_LEVEL` | `info` | уровень логов: `off`, `error`, `info`, `debug` |
+| `COMPOSE_MCP_LOG_MAX_STRING_LENGTH` | `512` | усечение строк в логах |
 | `COMPOSE_MCP_TRANSPORT` | `stdio` | выбор транспорта в `src/index.ts` |
 
 JSON-конфиг поддерживает те же поля в camelCase: `allowedRoots`, `projects`, `shortTimeoutMs`,
 `defaultTimeoutMs`, `longTimeoutMs`, `maxOutputBytes`, `allowExec`, `allowDestructive`,
-`dockerBinary`, `composeFileNames`, `scanDepth`, `logsDefaultTail`, `logsMaxTail`.
+`dockerBinary`, `composeFileNames`, `scanDepth`, `logsDefaultTail`, `logsMaxTail`, `logLevel`,
+`logMaxStringLength`.
 
 Пример:
 
@@ -134,7 +138,31 @@ JSON-конфиг поддерживает те же поля в camelCase: `all
   `--device=`, `--user root`.
 - `exec` передаёт команду массивом аргументов, без интерпретатора оболочки, и требует `allowExec`.
 - `down --volumes` и `--rmi all` требуют `allowDestructive`.
+- `stop --remove-containers` (`docker compose rm --stop --force`) требует `allowDestructive`
+  и явного списка `services`, чтобы нельзя было удалить контейнеры всего проекта одной командой.
 - `stdout` занят JSON-RPC; логирование только в `stderr`. Это проверяется юнит-тестом.
+
+## Логирование
+
+Все вызовы инструментов логируются в `stderr` (stdout занят JSON-RPC):
+
+```text
+[info] tool.compose_up start {"project":"shop","services":["web"],"detach":true}
+[info] tool.compose_up success {"durationMs":842}
+[error] tool.compose_exec error {"code":"EXEC_DISABLED","message":"exec запрещён: включите allowExec","durationMs":3}
+[error] tool.compose_ps error {"code":"INVALID_ARGUMENT","message":"Аргументы инструмента не прошли валидацию","fields":["project"],"durationMs":1}
+```
+
+Правила:
+
+- уровень задаётся `COMPOSE_MCP_LOG_LEVEL` (`off`, `error`, `info`, `debug`, по умолчанию `info`);
+- строки длиннее `COMPOSE_MCP_LOG_MAX_STRING_LENGTH` усекаются;
+- ключи вида `password`, `secret`, `token`, `apiKey`, `authorization`, `credential`, `privateKey`,
+  `env` маскируются как `***`;
+- содержимое команды `compose_exec` на уровне `info` заменяется на `[N args]`, полностью видно
+  только на `debug`;
+- `stdout`/`stderr` docker-команд и вывод `compose config` не логируются;
+- на уровне `debug` дополнительно печатается фактическая команда `docker compose`.
 
 ## Dev CLI
 
@@ -150,6 +178,7 @@ npm run core:cli -- down --project <name> [--volumes] [--images]
 npm run core:cli -- build --project <name> [--no-cache]
 npm run core:cli -- pull --project <name>
 npm run core:cli -- restart --project <name>
+npm run core:cli -- stop --project <name> [--services web,db] [--remove-containers]
 npm run core:cli -- logs --project <name> [--tail 200] [--since 10m] [--timestamps]
 npm run core:cli -- exec --project <name> --service web -- <command...>
 ```
@@ -159,6 +188,33 @@ npm run core:cli -- exec --project <name> --service web -- <command...>
 `GUARD_VIOLATION`, `EXEC_DISABLED`, `DESTRUCTIVE_DISABLED` и т. д.).
 Коды возврата: `0` — успех, `1` — операция вернула `ok: false`, `2` — ошибка разбора
 аргументов или конфигурации.
+
+### Просмотр логов вызова инструмента
+
+Логи пишутся в `stderr`, поэтому в терминале их видно отдельно от JSON-ответа. Вызвать инструмент
+через stdio-транспорт и одновременно увидеть его логирование можно скриптом
+[`scripts/mcp-call.mjs`](scripts/mcp-call.mjs):
+
+```bat
+set "COMPOSE_MCP_ALLOWED_ROOTS=C:/gh"
+set "COMPOSE_MCP_CALL_ARGS={"project":"typeorm-express-typescript","services":["db_postgres"]}"
+node scripts/mcp-call.mjs compose_up
+```
+
+Пример вывода (stdout — ответ инструмента, stderr — логи сервера):
+
+```text
+[info] docker-compose-mcp запущен на stdio {"allowedRoots":["C:\\gh"],"allowExec":false,"allowDestructive":false}
+[info] tool.compose_up start {"project":"typeorm-express-typescript","services":["db_postgres"]}
+[info] tool.compose_up success {"durationMs":305}
+```
+
+При отказе guard'а пишется `tool.<name> error` с кодом ошибки:
+
+```text
+[info] tool.compose_stop start {"project":"typeorm-express-typescript","services":["db_postgres"],"removeContainers":true}
+[error] tool.compose_stop error {"code":"DESTRUCTIVE_DISABLED","message":"Разрушающая операция запрещена: удаление контейнеров требует allowDestructive","durationMs":156}
+```
 
 ### Локальная ручная проверка
 
@@ -215,7 +271,7 @@ npm test                  # юнит-тесты, Docker не нужен
 npm run test:integration  # требует DOCKER_TESTS=1 и запущенный Docker
 ```
 
-Сейчас это 127 юнит-тестов и 5 интеграционных. Интеграционные тесты работают на fixture-проекте
+Сейчас это 157 юнит-тестов и 5 интеграционных. Интеграционные тесты работают на fixture-проекте
 [`test/fixtures/compose`](test/fixtures/compose) (`alpine` + `sleep`) и убирают контейнеры после себя.
 
 ## Добавление нового транспорта

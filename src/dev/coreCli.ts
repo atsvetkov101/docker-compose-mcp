@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { loadConfig } from '../core/config.js'
 import { serializeError } from '../core/errors.js'
+import { configureLogger } from '../core/logger.js'
 import { buildForProject } from '../core/operations/build.js'
 import { configForProject } from '../core/operations/config.js'
 import { downForProject } from '../core/operations/down.js'
@@ -10,6 +11,7 @@ import { logsForProject } from '../core/operations/logs.js'
 import { psForProject } from '../core/operations/ps.js'
 import { pullForProject } from '../core/operations/pull.js'
 import { restartForProject } from '../core/operations/restart.js'
+import { stopForProject } from '../core/operations/stop.js'
 import { upForProject } from '../core/operations/up.js'
 import { resolveProject, resolveProjectByDirectory } from '../core/projectResolver.js'
 import { SpawnProcessRunner } from '../core/runner.js'
@@ -36,6 +38,7 @@ const BOOLEAN_FLAGS = new Set([
   'orphans',
   'timestamps',
   'no-detach',
+  'remove-containers',
 ])
 
 function parseArgv(argv: readonly string[]): ParsedCommand {
@@ -148,6 +151,7 @@ function printUsage(): void {
       '  npm run core:cli -- build --project <name> [--services web] [--no-cache]',
       '  npm run core:cli -- pull --project <name> [--services web]',
       '  npm run core:cli -- restart --project <name> [--services web]',
+      '  npm run core:cli -- stop --project <name> [--services web] [--remove-containers]',
       '  npm run core:cli -- logs --project <name> [--services web] [--tail 200] [--since 10m] [--timestamps]',
       '  npm run core:cli -- exec --project <name> --service web [--workdir /app] -- <command...>',
       '',
@@ -236,6 +240,20 @@ async function runRestart(parsed: ParsedCommand, ctx: CoreContext): Promise<numb
   )
 }
 
+async function runStop(parsed: ParsedCommand, ctx: CoreContext): Promise<number> {
+  const project = resolveCliProject(parsed, ctx.config)
+  return printResult(
+    await stopForProject(
+      project,
+      {
+        services: readServices(parsed.flags),
+        removeContainers: parsed.flags.get('remove-containers') === true,
+      },
+      ctx,
+    ),
+  )
+}
+
 async function runLogs(parsed: ParsedCommand, ctx: CoreContext): Promise<number> {
   const project = resolveCliProject(parsed, ctx.config)
   return printResult(
@@ -284,6 +302,7 @@ async function main(): Promise<number> {
   }
 
   const config = loadConfig()
+  configureLogger(config.logLevel)
   const ctx: CoreContext = { config, runner: new SpawnProcessRunner() }
 
   switch (parsed.command) {
@@ -303,6 +322,8 @@ async function main(): Promise<number> {
       return await runPull(parsed, ctx)
     case 'restart':
       return await runRestart(parsed, ctx)
+    case 'stop':
+      return await runStop(parsed, ctx)
     case 'logs':
       return await runLogs(parsed, ctx)
     case 'exec':
