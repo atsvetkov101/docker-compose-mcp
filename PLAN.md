@@ -3,7 +3,7 @@
 ## 1. Цель
 
 Разработать локальный MCP-сервер на TypeScript/Node.js, который предоставляет инструменты управления
-проектами `docker compose` (`ps`, `config`, `up`, `down`, `build`, `pull`, `restart`, `logs`, `exec`)
+проектами `docker compose` (`ps`, `config`, `up`, `down`, `stop`, `build`, `pull`, `restart`, `logs`, `exec`)
 с жёстким ограничением разрешённых директорий и защитой от опасных аргументов.
 
 Ключевое архитектурное требование: **ядро отделено от транспорта**, чтобы позже можно было добавить
@@ -75,6 +75,7 @@ docker-compose-mcp/
 │   │   │   ├── config.ts
 │   │   │   ├── up.ts
 │   │   │   ├── down.ts
+│   │   │   ├── stop.ts
 │   │   │   ├── build.ts
 │   │   │   ├── pull.ts
 │   │   │   ├── restart.ts
@@ -115,7 +116,9 @@ docker-compose-mcp/
 7. **exec без shell.** Команда передаётся массивом аргументов; флаги `--privileged`,
    `--user root`, `--pid=host` блокируются политикой.
 8. **Логирование только в stderr.** `stdout` занят JSON-RPC; попадание любого `console.log`
-   в stdout считается дефектом и покрывается тестом.
+   в stdout считается дефектом и покрывается тестом. Вызовы инструментов логируются на уровне
+   `server` (`tool.<name> start|success|error`), операции ядра не логируют. Секреты в аргументах
+   маскируются, команда `compose_exec` раскрывается только на уровне `debug`.
 
 ## 5. Исполнение команд
 
@@ -158,6 +161,7 @@ interface CommandResult {
 | `compose_config` | `project`, `services?` | `--format json`, разрешённая конфигурация |
 | `compose_up` | `project`, `services?`, `detach?`, `build?`, `removeOrphans?` | по умолчанию `--detach` |
 | `compose_down` | `project`, `removeVolumes?`, `removeImages?` | `removeVolumes` под `allowDestructive` |
+| `compose_stop` | `project`, `services?`, `removeContainers?` | `stop`; с `removeContainers` — `rm --stop --force` под `allowDestructive` и с явным `services` |
 | `compose_build` | `project`, `services?`, `noCache?` | длинный таймаут |
 | `compose_pull` | `project`, `services?` | |
 | `compose_restart` | `project`, `services?` | |
@@ -214,6 +218,7 @@ npm run core:cli -- config --project demo
 npm run core:cli -- up --project demo
 npm run core:cli -- logs --project demo --tail 50
 npm run core:cli -- restart --project demo
+npm run core:cli -- stop --project demo --services db --remove-containers
 npm run core:cli -- down --project demo
 ```
 
@@ -273,4 +278,5 @@ npm run core:cli -- exec --project demo --service web -- echo hi  # EXEC_DISABLE
 - [x] Написать интеграционные тесты на fixture-проекте под флагом `DOCKER_TESTS`
 - [x] Собрать проект, проверить запуск сервера и ручной вызов инструментов
 - [x] Добавить сервер в `mcp_settings.json` с `disabled: false`, `alwaysAllow: []`, `disabledTools: []`
+- [x] Добавить операцию `compose_stop`: остановка сервисов и удаление контейнеров под `allowDestructive`
 - [x] Подготовить `README.md`: инструменты, конфигурация, модель безопасности, подключение других транспортов
