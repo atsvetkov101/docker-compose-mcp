@@ -1,0 +1,6 @@
+name: compose-mcp-fixture
+
+services:
+  sleeper:
+    image: alpine:3.20
+    command: ["sh", "-c", "while true; do sleep 30; done"]
