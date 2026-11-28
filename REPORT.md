@@ -230,11 +230,15 @@ npm run smoke:stdio
 | 1 | `через docker-compose для проекта typeorm-express-typescript запусти сервис db_boilerplate` | `compose_up` | `да` | `[info] tool.compose_up start {"project":"typeorm-express-typescript","services":["db_postgres"],"detach":true}`<br>`[info] tool.compose_up success {"durationMs":736}`<br>`[debug] tool.compose_up command {"command":["docker","compose","up","--detach","db_postgres"]}` | [`report/запусти_сервис_db_boilerplate.png`](report/запусти_сервис_db_boilerplate.png) | `success` |
 | 2 | `покажи с какими проектами можешь работать через docker-compose` | `compose_list_projects` | `да` | `[info] tool.compose_list_projects start {}`<br>`[info] tool.compose_list_projects success {"durationMs":117}` | [`report/с_какими_проектами_можешь_работать.png`](report/с_какими_проектами_можешь_работать.png) | `success` |
 | 3 | `покажи логи docker-compose для проекта typeorm-express-typescript для сервиса db_boilerplate` | `compose_logs` | `да` | `[info] tool.compose_logs start {"project":"typeorm-express-typescript","services":["db_postgres"],"tail":200,"timestamps":false}`<br>`[info] tool.compose_logs success {"durationMs":358}`<br>`[debug] tool.compose_logs command {"command":["docker","compose","logs","--no-color","--tail","200","db_postgres"]}` | [`report/покажи_логи.png`](report/покажи_логи.png) | `success` |
-| 4 | `покажи конфигурацию проекта typeorm-express-typescript для сервиса db_boilerplate` | `compose_config` | `да` | `[info] tool.compose_config start {"project":"typeorm-express-typescript","services":["db_postgres"]}`<br>`[info] tool.compose_config success {"durationMs":405}`<br>`[debug] tool.compose_config command {"command":["docker","compose","config","--format","json","db_postgres"]}` | лог (скриншота нет); в ответе есть `container_name: db_boilerplate`, `image: postgres:14.2-alpine`, `ports: 5432`, `environment` | `success` |
+| 4 | `покажи конфигурацию проекта typeorm-express-typescript для сервиса db_boilerplate` | `compose_config` | `да` | `[info] tool.compose_list_projects start {}`<br>`[info] tool.compose_list_projects success {"durationMs":103}`<br>`[info] tool.compose_config start {"project":"typeorm-express-typescript","services":["db_boilerplate"]}`<br>`[error] tool.compose_config error {"code":"GUARD_VIOLATION","message":"Сервисы отсутствуют в compose-файле: db_boilerplate","durationMs":29}`<br>`[info] tool.compose_config start {"project":"typeorm-express-typescript","services":["db_postgres"]}`<br>`[info] tool.compose_config success {"durationMs":379}`<br>`[debug] tool.compose_config command {"command":["docker","compose","config","--format","json","db_postgres"]}` | [`report/покажи_конфигурацию_проекта.png`](report/покажи_конфигурацию_проекта.png) | `success`  |
+| 5 | `покажи для docker-compose какие запущены контейнеры` | `compose_ps` | `да` | `[info] tool.compose_ps start {"project":"typeorm-express-typescript","all":true}`<br>`[info] tool.compose_ps success {"durationMs":400}`<br>`[debug] tool.compose_ps command {"command":["docker","compose","ps","--format","json","--all"]}` | [`report/какие_запущены_контейнеры.png`](report/какие_запущены_контейнеры.png) | `success` |
 
-> Примечание: во всех запросах указан контейнер `db_boilerplate`, а в логе вызывается сервис
-> `db_postgres` — это `container_name` того же сервиса в `docker-compose.yml`. Расхождение
-> зафиксировано в разделе 11.
+
+
+> Примечание: в запросах 1, 3 и 4 указан контейнер `db_boilerplate`, а в логе вызывается сервис
+> `db_postgres` — это `container_name` того же сервиса в `docker-compose.yml`. В запросе 4
+> первая попытка с `services: ["db_boilerplate"]` отклонена `GUARD_VIOLATION`, повтор выполнен
+> с именем сервиса `db_postgres`. Расхождение зафиксировано в разделе 11.
 
 Подтверждённые вызовы:
 
@@ -243,7 +247,8 @@ npm run smoke:stdio
 | 1 | `через docker-compose для проекта typeorm-express-typescript запусти сервис db_boilerplate` | `compose_up` | `project=typeorm-express-typescript`, `services=["db_postgres"]`, `detach=true` | `success` | [`report/запусти_сервис_db_boilerplate.png`](report/запусти_сервис_db_boilerplate.png) |
 | 2 | `покажи с какими проектами можешь работать через docker-compose` | `compose_list_projects` | `{}` | `success` | [`report/с_какими_проектами_можешь_работать.png`](report/с_какими_проектами_можешь_работать.png) |
 | 3 | `покажи логи docker-compose для проекта typeorm-express-typescript для сервиса db_boilerplate` | `compose_logs` | `project=typeorm-express-typescript`, `services=["db_postgres"]`, `tail=200`, `timestamps=false` | `success` | [`report/покажи_логи.png`](report/покажи_логи.png) |
-| 4 | `покажи конфигурацию проекта typeorm-express-typescript для сервиса db_boilerplate` | `compose_config` | `project=typeorm-express-typescript`, `services=["db_postgres"]` | `success` | лог в таблице выше |
+| 4 | `покажи конфигурацию проекта typeorm-express-typescript для сервиса db_boilerplate` | `compose_config` | `project=typeorm-express-typescript`, `services=["db_postgres"]` | `success` | [`report/покажи_конфигурацию_проекта.png`](report/покажи_конфигурацию_проекта.png) |
+| 5 | `покажи для docker-compose какие запущены контейнеры` | `compose_ps` | `project=typeorm-express-typescript`, `all=true` | `success` | [`report/какие_запущены_контейнеры.png`](report/какие_запущены_контейнеры.png) |
 
 Лог вызова 1:
 
@@ -278,6 +283,15 @@ npm run smoke:stdio
 [info] tool.compose_config start {"project":"typeorm-express-typescript","services":["db_postgres"]}
 [info] tool.compose_config success {"durationMs":405}
 [debug] tool.compose_config command {"command":["docker","compose","config","--format","json","db_postgres"]}
+```
+
+Лог вызова 5:
+
+```text
+2026-11-28 22:05:11.784 [info] [agents] Server "docker-compose" info: [info] tool.compose_ps start {"project":"typeorm-express-typescript","all":true}
+
+2026-11-28 22:05:12.184 [info] [agents] Server "docker-compose" info: [info] tool.compose_ps success {"durationMs":400}
+[debug] tool.compose_ps command {"command":["docker","compose","ps","--format","json","--all"]}
 ```
 
 ## 10. Ссылки на код
@@ -322,7 +336,7 @@ npm run smoke:stdio
 
 ## 13. Промпты
 
-Полные тексты всех промптов из [`PROMTS.md`](PROMTS.md), в обратном хронологическом порядке.
+Полные тексты всех промптов в обратном хронологическом порядке.
 
 **2026-11-28T12:56:21Z** — итог: в раздел 13 добавлены все промпты.
 
@@ -539,7 +553,7 @@ FINAL.md
 задача: настроить проект локально, чтобы я мог руками протестировать работоспособность через core:cli
 ```
 
-**2026-11-28T08:28:33Z** — итог: создан [`PROMTS.md`](PROMTS.md).
+**2026-11-28T08:28:33Z** — итог: промпты сохранены в отдельный файл.
 
 ```text
 перечитай AGENTS.md и сохрани промты в PROMTS.md
