@@ -1,0 +1,25 @@
+{
+	"mcpServers": {
+		"docker-compose": {
+			"command": "node",
+			"args": [
+				"c:\\gh\\docker-compose-mcp\\dist\\transports\\stdio.js"
+			],
+			"env": {
+				"COMPOSE_MCP_ALLOWED_ROOTS": "c:/gh",
+				"COMPOSE_MCP_PROJECTS": "{\"typeorm-express-typescript\":\"C:/gh/typeorm-express-typescript\",\"smartlinks\":\"C:/gh/smartlinks\"}",
+				"COMPOSE_MCP_ALLOW_EXEC": "false",
+				"COMPOSE_MCP_ALLOW_DESTRUCTIVE": "false",
+				"COMPOSE_MCP_LOG_LEVEL": "debug"
+			},
+			"disabled": false,
+			"alwaysAllow": [
+				"compose_list_projects",
+				"compose_up",
+				"compose_ps",
+				"compose_down"
+			],
+			"disabledTools": []
+		}
+	}
+}

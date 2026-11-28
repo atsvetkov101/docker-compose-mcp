@@ -110,6 +110,10 @@ flowchart TD
 | `COMPOSE_MCP_LOG_MAX_STRING_LENGTH` | `512` | усечение строк в логах |
 | `COMPOSE_MCP_TRANSPORT` | `stdio` | выбор транспорта в `src/index.ts` |
 
+Готовый шаблон всех переменных с текущими рабочими значениями — [`.env.example`](.env.example).
+Сервер не читает `.env` сам: значения передаются в `env` записи `mcp_settings.json`, в
+переменные оболочки или через `COMPOSE_MCP_CONFIG`.
+
 JSON-конфиг поддерживает те же поля в camelCase: `allowedRoots`, `projects`, `shortTimeoutMs`,
 `defaultTimeoutMs`, `longTimeoutMs`, `maxOutputBytes`, `allowExec`, `allowDestructive`,
 `dockerBinary`, `composeFileNames`, `scanDepth`, `logsDefaultTail`, `logsMaxTail`, `logLevel`,

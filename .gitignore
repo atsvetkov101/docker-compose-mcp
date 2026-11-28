@@ -7,3 +7,4 @@ coverage/
 
 compose-mcp.local.json
 FINAL.md
+!.env.example
